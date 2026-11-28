@@ -53,7 +53,7 @@ h2{font-size:15px;margin:0 0 8px}
 <button class="chip" data-a="chip" data-t="Ya pagué ">Ya pagué…</button>
 <button class="chip" data-a="send2" data-t="resumen">Resumen</button>
 <button class="chip" data-a="send2" data-t="qué debo">Qué debo</button>
-</div><input type="file" id="file" accept="image/*" multiple style="display:none"><div class="row"><button class="sm" data-a="cam" title="Leer captura">📷</button><input id="inp" placeholder="Ej: hoy gané 120 de ventas" enterkeyhint="send" autocomplete="off"><button class="send" data-a="send">Enviar</button></div></div>
+</div><input type="file" id="file" accept="image/*" multiple style="display:none"><div class="row"><button class="sm" data-a="cam" title="Leer captura">📷</button><button class="sm" data-a="voice" id="vbtn" title="Voz">🔇</button><input id="inp" placeholder="Ej: hoy gané 120 de ventas" enterkeyhint="send" autocomplete="off"><button class="send" data-a="send">Enviar</button></div></div>
 <nav id="nav"></nav>
 <div id="lock" style="display:none;position:fixed;inset:0;z-index:99;background:var(--bg);flex-direction:column;align-items:center;justify-content:center;gap:12px"><b style="font-size:20px">🔒 Mis Cuentas</b><input id="pin" type="password" inputmode="numeric" placeholder="PIN" style="flex:none;width:160px;text-align:center"><button class="send" data-a="unlock" style="padding:10px 24px">Entrar</button><span id="lerr" class="r"></span></div>
 <script>
@@ -80,7 +80,7 @@ const rel=s=>{const n=Math.round((fromY(s)-today())/864e5);return n===0?'hoy':n=
 const CAT={Zelle:'#6d1ed4',Cuotas:'#e11d48',Tarjeta:'#0ea5e9',Comida:'#f59e0b',Transporte:'#3b82f6',Vivienda:'#8b5cf6',Servicios:'#06b6d4',Deudas:'#ef4444',Negocio:'#10b981',Salud:'#ec4899',Compras:'#f97316',Ocio:'#a855f7',Otros:'#94a3b8'};
 const CATRE=[['Zelle',/zelle/],['Cuotas',/affirm|afterpay|asterpay|klarna|sezzle|paypal credit/],['Tarjeta',/capital one|chase|discover|\bciti\b|amex|american express|visa|mastercard|apple card|synchrony|tarjeta|credit card/],['Comida',/comida|almuerzo|\bcena\b|desayuno|\bsuper\b|supermercado|pupusa|\bcafe\b|restaurante|pollo|mercado|pizza|panaderia/],['Transporte',/gasolina|diesel|\bbus\b|taxi|pasaje|uber|parqueo|peaje|llanta|transporte/],['Vivienda',/renta|alquiler|hipoteca|condominio|\bcasa\b/],['Servicios',/\bluz\b|\bagua\b|internet|telefono|celular|recarga|\bcable\b|netflix|spotify|energia|caess|claro|tigo|digicel/],['Deudas',/prestamo|credito|cuota|tarjeta|deuda|banco|financiera/],['Negocio',/inventario|mercaderia|proveedor|repuesto|herramienta|empleado|salario|planilla|negocio|insumo|publicidad/],['Salud',/medicina|doctor|medico|farmacia|hospital|clinica|dentista/],['Compras',/ropa|zapato|compra/],['Ocio',/\bcine\b|fiesta|salida|cerveza|licor|juego|paseo/]];
 const catOf=(n,t)=>{if(t==='in')return/vend|venta|cliente/.test(n)?'Ventas':/trabaj|sueldo|salario|quincena|reparacion|arreglo|servicio|mecanic/.test(n)?'Trabajo':'Otros ingresos';for(const [k,re] of CATRE)if(re.test(n))return k;return'Otros'};
-const OUT=/\b(pague|gaste|compre|abono|abone|me cobraron|se me fue)\b/,IN=/\b(gane|ganancia|cobre|me pagaron|vendi|ingrese|recibi|me depositaron|me dieron|me entro)\b/,BILL=/\b(tengo que|debo|pagar|vence|vencen|toca|hay que|pendiente)\b/;
+const OUT=/\b(pague|gaste|compre|abono|abone|me cobraron|se me fue|me salio|me salieron|eche|me quitaron|me descontaron|me debitaron|transferi|envie|mande)\b/,IN=/\b(gane|ganancia|cobre|me pagaron|vendi|ingrese|recibi|me depositaron|me dieron|me entro|me cayeron|me llegaron|me entraron|me transfirieron|ingresaron|facture|me abonaron|me ingresaron)\b/,BILL=/\b(tengo que|debo|pagar|vence|vencen|toca|hay que|pendiente)\b/;
 function blank(ctx,re){re=new RegExp(re.source,'g');const ms=[];let m;while((m=re.exec(ctx.n))){ms.push(m);if(!m[0].length)re.lastIndex++}
 for(const m of ms){const a=m.index,b=a+m[0].length,sp=' '.repeat(b-a);ctx.n=ctx.n.slice(0,a)+sp+ctx.n.slice(b);ctx.o=ctx.o.slice(0,a)+sp+ctx.o.slice(b)}return ms}
 const NW={un:1,uno:1,una:1,primero:1,dos:2,tres:3,cuatro:4,cinco:5,seis:6,siete:7,ocho:8,nueve:9,diez:10,once:11,doce:12,trece:13,catorce:14,quince:15,dieciseis:16,diecisiete:17,dieciocho:18,diecinueve:19,veinte:20,veintiuno:21,veintidos:22,veintitres:23,veinticuatro:24,veinticinco:25,veintiseis:26,veintisiete:27,veintiocho:28,veintinueve:29,treinta:30};
@@ -126,8 +126,8 @@ return null}
 function getAmount(ctx){const m=/\$?\s*(\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:[.,]\d+)?)\s*(mil\b|k\b)?/.exec(ctx.n);if(!m)return 0;
 const a=m.index,b=a+m[0].length,sp=' '.repeat(b-a);ctx.n=ctx.n.slice(0,a)+sp+ctx.n.slice(b);ctx.o=ctx.o.slice(0,a)+sp+ctx.o.slice(b);
 let s=m[1];s=/,\d{3}/.test(s)?s.replace(/,/g,''):s.replace(',','.');let v=parseFloat(s);if(m[2])v*=1000;return Math.round(v*100)/100}
-const VERB=new Set('hola holi buenas hey hoy ayer manana ahora ahorita anoche antier abono abone liquide salde cancele completo completa gane gaste pague compre cobre vendi recibi ingrese debo pagar vence vencen toca tengo ya dolares dolar usd'.split(' ')),EDGE=new Set('de del en por para la el los las un una mi mis y con a que tambien al lo se me'.split(' '));
-function cleanDesc(ctx){blank(ctx,/\b(tengo que pagar|tengo que|debo pagar|toca pagar|hay que pagar|me pagaron|me depositaron|me dieron|me cobraron|me entro|ya pague)\b/);
+const VERB=new Set('hola holi buenas hey hoy ayer manana ahora ahorita anoche antier abono abone liquide salde cancele completo completa gane gaste pague compre cobre vendi recibi ingrese eche transferi envie mande facture ingresaron debo pagar vence vencen toca tengo ya dolares dolar usd'.split(' ')),EDGE=new Set('de del en por para la el los las un una mi mis y con a que tambien al lo se me'.split(' '));
+function cleanDesc(ctx){blank(ctx,/\b(tengo que pagar|tengo que|debo pagar|toca pagar|hay que pagar|me pagaron|me depositaron|me dieron|me cobraron|me entro|me cayeron|me llegaron|me entraron|me transfirieron|me abonaron|me ingresaron|me salio|me salieron|me quitaron|me descontaron|me debitaron|ya pague)\b/);
 const cl=s=>s.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu,''),nt=ctx.n.split(/\s+/),ot=ctx.o.split(/\s+/);let k=[];
 nt.forEach((w,i)=>{const c=cl(w);if(c&&!VERB.has(c))k.push([c,cl(ot[i])])});
 while(k.length&&EDGE.has(k[0][0]))k.shift();while(k.length&&EDGE.has(k[k.length-1][0]))k.pop();
@@ -159,12 +159,12 @@ if(!lines.length)return bad.some(b=>b.why)?'Vi que quieres anotar algo pero no e
 let out=lines.join('\n');if(bad.length)out+=`\n(No pude leer: “${bad.map(b=>b.bad.trim()).join('”, “')}”)`;
 if(added)out+=`\nSaldo: ${money(bal())} · Libre tras pagar pendientes: ${money(bal()-pendSum())}`;return out}
 const HELP_SHORT='No te entendí del todo. Prueba con:\n• Hoy gané 120\n• Gasté 15 en almuerzo\n• Tengo que pagar 50 de luz el viernes\nEscribe “ayuda” para ver más.';
-const HELP='Escríbeme normal, como a un asistente:\n• Hoy gané 120 de ventas\n• Gasté 15 en almuerzo ayer\n• Tengo que pagar 50 de luz el viernes\n• Debo pagar 300 de renta el 1\n• Ya pagué la luz\n• Mi tarjeta Chase tiene saldo 1000, mínimo 35 el 15\n• Abono 150 a la tarjeta (baja el saldo)\n\nPuedes juntar varias cosas: “hoy gané 80 y gasté 20 en gasolina”.\nComandos: “resumen”, “qué debo”, “borrar último”.\nLo que dices con montos y fechas ($, “mil”, “mañana”, “el 15”, “el viernes”, “15 de diciembre”) lo entiendo.';
+const HELP='Escríbeme normal, como a un asistente:\n• Hoy gané 120 de ventas\n• Gasté 15 en almuerzo ayer\n• Tengo que pagar 50 de luz el viernes\n• Debo pagar 300 de renta el 1\n• Ya pagué la luz\n• Mi tarjeta Chase tiene saldo 1000, mínimo 35 el 15\n• Abono 150 a la tarjeta (baja el saldo)\n\nPuedes juntar varias cosas: “hoy gané 80 y gasté 20 en gasolina”.\nComandos: “resumen”, “qué debo”, “borrar último”.\nPregúntame: “¿cómo van mis finanzas?”, “¿tengo deudas?”, “¿cuánto gasté en comida este mes?”, “¿me alcanza para 200?”, “¿cuándo vence Chase?”, “¿qué me recomiendas?”.\nLo que dices con montos y fechas ($, “mil”, “mañana”, “el 15”, “el viernes”, “15 de diciembre”) lo entiendo.';
 function summaryText(){const inc=sumP('in','month'),exp=sumP('out','month'),by={};S.tx.filter(x=>x.type==='out'&&inP(x.date,'month')).forEach(x=>by[x.cat]=(by[x.cat]||0)+x.amt);
 const top=Object.entries(by).sort((a,b)=>b[1]-a[1])[0];
 return`Resumen de ${MES[today().getMonth()]}:\nIngresos: ${money(inc)}\nGastos: ${money(exp)}\nBalance del mes: ${money(inc-exp)}\nSaldo total: ${money(bal())}\nPor pagar: ${money(pendSum())}\nLibre tras pagar todo: ${money(bal()-pendSum())}${debtTot()?`\nDeudas: ${money(debtTot())}`:''}`+(top?`\nLo que más se te va: ${top[0]} (${Math.round(top[1]/exp*100)}%).`:'')}
 function debtsText(){const ds=S.debts.filter(d=>d.bal>0);return ds.length?'Deudas:\n'+ds.map(d=>`• ${d.name} ${money(d.bal)}`+(d.due?` — próximo pago ${fmt(d.due)} (${rel(d.due)})`:'')).join('\n')+`\nTotal deuda: ${money(debtTot())}`:''}
-function pendingText(){const dt=debtsText(),p=pend().length?pendingBills():'';return dt||p?[dt,p].filter(Boolean).join('\n\n'):'No tienes pagos pendientes. 🎉'}
+function pendingText(){const dt=debtsText(),p=pend().length?pendingBills():'';const Q='¿Falta alguna deuda o pago por anotar? Ejemplo: “mi tarjeta Chase tiene saldo 1000” o “tengo que pagar 50 de luz el viernes”.';return dt||p?[dt,p].filter(Boolean).join('\n\n')+'\n\n'+Q:'No tienes deudas ni pagos pendientes anotados. ¿Tienes alguno por anotar? Ejemplo: “mi tarjeta Chase tiene saldo 1000” o “tengo que pagar 50 de luz el viernes”.'}
 function pendingBills(){const p=pend().sort((a,b)=>(a.due||'9')<(b.due||'9')?-1:1);if(!p.length)return'No tienes pagos pendientes. 🎉';
 return p.map(b=>`• ${b.desc} ${money(b.amt)} — `+(b.due?`${fmt(b.due)} (${rel(b.due)})`:'sin fecha')).join('\n')+`\nTotal: ${money(pendSum())}`}
 function undo(){if(!S.last.length)return'No hay nada que deshacer.';
@@ -175,17 +175,18 @@ function handle(raw){const o=raw.trim().normalize('NFC');if(!o)return;
 const pm=/^pin\s+(\d{4,8})$/i.exec(o);
 if(pm){sha(pm[1]).then(h=>{try{localStorage.setItem('mc_pin',h)}catch(e){}say('b','PIN guardado. La app se bloquea al volver después de 30 segundos. Para quitarlo escribe “quitar pin”.');save();render()});return}
 if(/^quitar pin$/i.test(o)){try{localStorage.removeItem('mc_pin')}catch(e){}say('b','PIN quitado.');save();render();return}
-say('u',o);if(askReply(o))return;const n=norm(o),dg=/\d/.test(n);let r;
+say('u',o);try{speechSynthesis.cancel()}catch(e){}if(askReply(o))return;const n=norm(o),dg=/\d/.test(n);let r,ar;
 if(NOTE_RE.test(n))r=noteCmd(o,n);
 else if(/^(ayuda|help|\?|como funciona)/.test(n))r=HELP;
 else if(/(borra|elimina|deshaz|deshacer|quita|cancela).*(ultim)/.test(n))r=undo();
-else if(/(resumen|balance|como voy|cuanto tengo|cuanto llevo)/.test(n)&&!dg)r=summaryText();
+else if(/(resumen|balance|cuanto tengo)/.test(n)&&!dg)r=summaryText();
 else if(/(que debo|pendientes|que tengo que pagar|proximos pagos|deudas|que me toca)/.test(n)&&!dg)r=pendingText();
 else if(/(noticias|novedades|que hay para hoy|que tengo para hoy|que me toca hoy|como amanecimos|que hay de nuevo)/.test(n)&&!dg)r=briefing();
+else if((ar=askRules(o,n,dg))!==null)r=ar;
 else if(!dg&&n.split(/\s+/).length<=4&&/^(hola|holi|buenas|buenos dias|buen dia|hey|que tal|como estas|como andas|gracias|muchas gracias|ok|okey|listo|dale|genial|perfecto)\b/.test(n))r=smalltalk(n);
 else if(AI.on&&isQ(o)){render();aiChat(o);return}
 else{r=processMsg(o);if(AI.on&&(r===HELP_SHORT||r.startsWith('Vi que'))){render();(/\d/.test(o)?aiMsg:aiChat)(o);return}}
-say('b',r);save();render()}
+say('b',r);save();render();speak(r)}
 const isQ=o=>{const n=norm(o);return/[?¿]/.test(o)||/^(que|cuanto|cuando|como|en que|donde|cual|me alcanza|puedo|dime)\b/.test(n)};
 const recTxt=r=>r==='m'?'cada mes':'cada '+r+' días';
 function getRec(ctx){let m;
@@ -322,7 +323,7 @@ const CATS='Comida|Transporte|Vivienda|Servicios|Deudas|Negocio|Salud|Compras|Oc
 const AI={on:false,eng:null,busy:false};
 try{AI.on=localStorage.getItem('mc_ai')==='1'}catch(e){}
 const stat=t=>{const e=$('#aistat');e.style.display=t?'flex':'none';e.style.justifyContent='space-between';e.style.alignItems='center';e.innerHTML=t?`<span>🧠 ${esc(t)}</span><button class="sm" data-a="aioff">Cancelar</button>`:''};
-const setAI=()=>{$('#aibtn').textContent='🧠 IA: '+(AI.on?'on':'off')};
+const setAI=()=>{$('#aibtn').textContent=AI.on?'🧠 IA: on':navigator.gpu?'🧠 IA: off':'🧠 modo básico'};
 async function aiLoad(){
 if(AI.eng)return true;
 if(AI.loading)return AI.loading;
@@ -343,12 +344,20 @@ if(/^(gracias|muchas gracias)/.test(n))return'¡De nada! Aquí estoy para lo que
 if(/^(ok|okey|listo|dale|genial|perfecto)/.test(n))return'Perfecto. ¿Algo más que anotar?';
 return'¡Hola! ¿Qué anotamos hoy?'+(a?'\n\n'+a:'')}
 async function aiToggle(){
-if(AI.busy)return;AI.on=!AI.on;try{localStorage.setItem('mc_ai',AI.on?'1':'0')}catch(e){}setAI();
+if(AI.busy)return;if(!AI.on&&!navigator.gpu){say('b','La IA local no está disponible en este teléfono (en iPhone y en algunos Android el navegador no la soporta). No pasa nada: el modo inteligente funciona igual, con reportes, preguntas, noticias del día y voz.');save();render();return}AI.on=!AI.on;try{localStorage.setItem('mc_ai',AI.on?'1':'0')}catch(e){}setAI();
 if(!AI.on)return;
 AI.busy=true;const ok=await aiLoad().catch(()=>false);AI.busy=false;
 if(ok)say('b','IA local lista. Ya puedes escribirme normal, y después de esta primera descarga funciona sin internet.');
 else{AI.on=false;setAI();try{localStorage.setItem('mc_ai','0')}catch(e){}say('b','No pude cargar la IA local. Hace falta internet la primera vez (el modelo pesa cerca de 1 GB) y un navegador con WebGPU. Sigo con el modo básico.')}
 save();render()}
+const VOICE={on:false};try{VOICE.on=localStorage.getItem('mc_voice')==='1'}catch(e){}
+const setVoice=()=>{const b=$('#vbtn');if(b)b.textContent=VOICE.on?'🔊':'🔇'};
+const SPD={lun:'lunes',mar:'martes','mié':'miércoles',jue:'jueves',vie:'viernes','sáb':'sábado',dom:'domingo'},MSP={ene:'enero',feb:'febrero',abr:'abril',may:'mayo',jun:'junio',jul:'julio',ago:'agosto',sep:'septiembre',oct:'octubre',nov:'noviembre',dic:'diciembre'};
+const speakClean=t=>t.replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu,' ').replace(/(−)?\$\s?([\d,]+(?:\.\d{1,2})?)/g,(m,g,x)=>(g?'menos ':'')+x.replace(/,/g,'')+' dólares')
+.replace(/(?<![\p{L}])(lun|mar|mié|jue|vie|sáb|dom)(?![\p{L}])/gu,x=>SPD[x]).replace(/(?<![\p{L}])(ene|feb|abr|may|jun|jul|ago|sep|oct|nov|dic)(?![\p{L}])/gu,x=>MSP[x])
+.replace(/[•·→]/g,', ').replace(/\n+/g,'. ').replace(/\s+/g,' ').trim().slice(0,700);
+function pickVoice(){const vs=speechSynthesis.getVoices().filter(v=>/^es/i.test(v.lang));return vs.find(v=>/es[-_](MX|US|419)/i.test(v.lang)&&v.localService)||vs.find(v=>v.localService)||vs[0]||null}
+function speak(t){if(!VOICE.on||!('speechSynthesis' in window))return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(speakClean(t)),v=pickVoice();u.lang='es-MX';if(v){u.voice=v;u.lang=v.lang}u.rate=1.05;speechSynthesis.speak(u)}catch(e){}}
 const SYS_CHAT=`Eres el asistente de cuentas de la app Mis Cuentas. Habla en español informal, corto y directo.
 Reglas: usa SOLO los DATOS; no inventes montos ni fechas; si falta algo di "no tengo ese dato". Usa los totales ya calculados. Máximo 3 oraciones, sin listas ni markdown. Si algo está vencido o vence en 3 días, avísalo al final.
 Para registrar, el usuario escribe "gané 80", "gasté 15 en almuerzo", "tengo que pagar 50 de luz el viernes" o "abono 150 a chase". Si falta el monto, pregúntalo.
@@ -374,10 +383,67 @@ S.chat.push(msg);render();
 try{if(!await aiReady()||!AI.on)throw 0;stat('Pensando…');
 const st=await AI.eng.chat.completions.create({messages:[{role:'system',content:SYS_CHAT+notesText()+'\nDATOS:\n'+aiFacts(o)},...hist,{role:'user',content:o}],temperature:0.3,max_tokens:180,stream:true});
 let acc='',last=0;for await(const c of st){acc+=(c.choices[0]&&c.choices[0].delta&&c.choices[0].delta.content)||'';msg.t=acc||'…';if(Date.now()-last>150){render();last=Date.now()}}
-msg.t=acc.trim()||'No supe qué responderte. Prueba con “resumen” o “qué debo”.'}
+msg.t=acc.trim()||'No supe qué responderte. Prueba con “resumen” o “qué debo”.';speak(msg.t)}
 catch(e){const i=S.chat.indexOf(msg);if(i>=0)S.chat.splice(i,1);
 if(AI.on)say('b',AI.loading?'La IA sigue cargando en segundo plano. Prueba otra vez en un minuto; mientras tanto puedo anotar y consultar: “resumen”, “qué debo”, “noticias”.':'No pude cargar la IA ahora'+(AI.err?' ('+AI.err+')':'')+'. Revisa que Chrome esté actualizado y tengas internet (la primera vez baja el modelo). Mientras tanto uso el modo básico.')}
 save();render();stat('');AI.busy=false}
+const sumT=f=>S.tx.filter(f).reduce((s,x)=>s+x.amt,0);
+const due30=()=>{const l=ymd(addDays(today(),30));return pend().filter(b=>b.due&&b.due<=l).reduce((s,b)=>s+b.amt,0)+S.debts.filter(d=>d.bal>0&&d.due&&d.due<=l).reduce((s,d)=>s+(d.min||0),0)};
+function periodOf(n){const t=today(),ty=ymd(t);
+if(/\bhoy\b/.test(n))return['hoy',x=>x.date===ty];
+if(/semana/.test(n))return['en los últimos 7 días',x=>x.date>=ymd(addDays(t,-6))];
+if(/mes pasado|mes anterior/.test(n)){const pm=ymd(mk(t.getFullYear(),t.getMonth()-1,1)).slice(0,7);return['el mes pasado',x=>x.date.slice(0,7)===pm]}
+if(/\bano\b/.test(n))return['este año',x=>x.date.slice(0,4)===ty.slice(0,4)];
+return['este mes',x=>x.date.slice(0,7)===ty.slice(0,7)]}
+function spendAsk(n){const [pl,f]=periodOf(n),tx=S.tx.filter(f),isIn=/gane|ingres|ganado|cobre|vendi/.test(n);
+if(isIn){const i=tx.filter(x=>x.type==='in'),s=i.reduce((a,x)=>a+x.amt,0);return i.length?`Ingresaste ${money(s)} ${pl} (${i.length} movimiento${i.length>1?'s':''}).`:`No tienes ingresos anotados ${pl}.`}
+const o=tx.filter(x=>x.type==='out'),tot=o.reduce((a,x)=>a+x.amt,0),c=catOf(n,'out');
+if(!o.length)return`No tienes gastos anotados ${pl}.`;
+if(c!=='Otros'){const oc=o.filter(x=>x.cat===c),s=oc.reduce((a,x)=>a+x.amt,0);return oc.length?`En ${c} gastaste ${money(s)} ${pl} (${oc.length} movimiento${oc.length>1?'s':''}), el ${Math.round(s/tot*100)}% de tus gastos.`:`No tienes gastos de ${c} ${pl}.`}
+const by={};o.forEach(x=>by[x.cat]=(by[x.cat]||0)+x.amt);
+return`Gastaste ${money(tot)} ${pl}. Lo que más se va:\n`+Object.entries(by).sort((a,b)=>b[1]-a[1]).slice(0,5).map(e=>`• ${e[0]}: ${money(e[1])} (${Math.round(e[1]/tot*100)}%)`).join('\n')}
+function financeReport(){const t=today(),cm=ymd(t).slice(0,7),pm=ymd(mk(t.getFullYear(),t.getMonth()-1,1)).slice(0,7);
+const inc=sumP('in','month'),exp=sumP('out','month'),pexp=sumT(x=>x.type==='out'&&x.date.slice(0,7)===pm);
+const by={};S.tx.filter(x=>x.type==='out'&&x.date.slice(0,7)===cm).forEach(x=>by[x.cat]=(by[x.cat]||0)+x.amt);
+const top=Object.entries(by).sort((a,b)=>b[1]-a[1]).slice(0,3),ds=S.debts.filter(d=>d.bal>0),d30=due30(),libre=bal()-pendSum(),L=[`Así van tus finanzas, ${MES[t.getMonth()]}:`];
+L.push(`• Ingresos ${money(inc)}, gastos ${money(exp)}: ${inc>=exp?'te sobran ':'te faltan '}${money(Math.abs(inc-exp))}.`);
+if(inc>0)L.push(`• Estás ahorrando el ${Math.round((inc-exp)/inc*100)}% de lo que entra.`);
+if(pexp>0&&exp>0)L.push(`• Tus gastos ${exp>pexp?'subieron':'bajaron'} ${Math.abs(Math.round((exp-pexp)/pexp*100))}% frente al mes pasado (${money(pexp)}).`);
+if(top.length)L.push('• Lo que más se va: '+top.map(e=>`${e[0]} ${money(e[1])}`).join(', ')+'.');
+L.push(`• Saldo ${money(bal())}. Después de pagar tus pendientes te quedan ${money(libre)}.`);
+L.push(ds.length?`• Deudas: ${money(debtTot())} en ${ds.length} cuenta${ds.length>1?'s':''}.`:'• No tienes deudas anotadas.');
+if(d30>0)L.push(`• En los próximos 30 días tienes que pagar ${money(d30)}: ${bal()>=d30?'te alcanza.':'NO te alcanza, te faltarían '+money(d30-bal())+'.'}`);
+const al=alertsText();if(al)L.push('\n'+al);
+const tips=[];if(libre<0)tips.push('tus pendientes son más que tu saldo, prioriza los que vencen primero');
+if(inc>0&&exp>inc)tips.push('este mes gastas más de lo que entra');
+if(ds.length>1){const s=ds.slice().sort((a,b)=>a.bal-b.bal)[0];tips.push(`si te sobra algo, abona de más a ${s.name} (la más chica, ${money(s.bal)}) para cerrarla rápido`)}
+if(tips.length)L.push('\nMi consejo: '+tips.join('; ')+'.');
+L.push('\n¿Tienes alguna deuda o pago más por anotar? Dime “mi tarjeta X tiene saldo 1000” o “tengo que pagar 50 de luz el viernes”.');
+return L.join('\n')}
+function affordAsk(n){const m=/(\d[\d,]*(?:\.\d+)?)/.exec(n),libre=bal()-pendSum();
+if(m){const a=parseFloat(m[1].replace(/,/g,''));return libre>=a?`Sí. Después de pagar tus pendientes te quedan ${money(libre)}; con ${money(a)} te sobrarían ${money(libre-a)}.`:`Ahorita no. Después de pagar tus pendientes te quedan ${money(libre)}, y te faltarían ${money(a-libre)} para ${money(a)}.`}
+const d=due30();return d<=0?`No tienes pagos con fecha en los próximos 30 días. Tu saldo es ${money(bal())}.`:bal()>=d?`Sí te alcanza. Tienes que pagar ${money(d)} en los próximos 30 días y tu saldo es ${money(bal())} (sobrarían ${money(bal()-d)}).`:`Ahorita no te alcanza. Tienes que pagar ${money(d)} en los próximos 30 días y tu saldo es ${money(bal())}; te faltarían ${money(d-bal())}.`}
+function dueAsk(o){const r=findTargets(o).filter(x=>x.s>=.7);if(!r.length)return'No encontré esa cuenta. Escribe “qué debo” para ver todo lo pendiente.';const x=r[0];
+if(x.k==='debt')return`${x.n}: debes ${money(x.o.bal)}.`+(x.o.due?` Próximo pago ${fmt(x.o.due)} (${rel(x.o.due)})`+(x.o.min?`, mínimo ${money(x.o.min)}`:'')+'.':' No tiene fecha anotada.');
+return`${x.n}: ${money(x.o.amt)}`+(x.o.due?` vence ${fmt(x.o.due)} (${rel(x.o.due)}).`:' sin fecha anotada.')}
+function paidAsk(o){const r=findTargets(o).filter(x=>x.s>=.7)[0];if(!r)return'¿A cuál cuenta te refieres? Dime el nombre, por ejemplo “cuánto llevo pagado a Chase”.';
+const k=norm(r.n).split(/\s+/).filter(w=>w.length>2&&!GEN.has(w)),tx=S.tx.filter(x=>x.type==='out'&&k.some(w=>norm(x.desc).includes(w))),s=tx.reduce((a,x)=>a+x.amt,0);
+return tx.length?`A ${r.n} llevas pagado ${money(s)} en ${tx.length} pago${tx.length>1?'s':''}.`+(r.k==='debt'?` Todavía debes ${money(r.o.bal)}.`:''):`No tengo pagos anotados a ${r.n}.`}
+function adviceAsk(){const ds=S.debts.filter(d=>d.bal>0).sort((a,b)=>a.bal-b.bal);
+if(!ds.length)return'No tienes deudas anotadas, así que lo mejor es seguir anotando todo y apartar algo cada vez que te entre plata. Si tienes deudas, anótalas: “mi tarjeta X tiene saldo 1000”.';
+const L=['Mi recomendación (método bola de nieve, sin contar intereses):','1. Paga siempre el mínimo de todas para no atrasarte.',`2. Todo lo extra que te sobre, mándalo a ${ds[0].name} (${money(ds[0].bal)}), que es la más chica. Al cerrarla, pasas lo que pagabas a la siguiente.`];
+const m=ds.filter(d=>d.min>0).map(d=>`${d.name}: unos ${Math.ceil(d.bal/d.min)} pagos al mínimo`);if(m.length)L.push('Al ritmo del mínimo: '+m.join('; ')+'.');
+L.push(`Libre hoy después de pendientes: ${money(bal()-pendSum())}.`);return L.join('\n')}
+function askRules(o,n,dg){
+if(/(recomiendas|consejo|que hago con|como salgo de|como pago mas rapido|como ahorro|estrategia|ayudame a (pagar|salir))/.test(n))return adviceAsk();
+if(/(me alcanza|alcanzaria|puedo pagar todo|puedo gastar|me da para|llego a fin de mes)/.test(n))return affordAsk(n);
+if(dg)return null;
+if(/(cuando (vence|toca|pago|debo pagar|tengo que pagar|es el pago)|que dia (vence|pago)|fecha de (pago|vencimiento))/.test(n))return dueAsk(o);
+if(/(cuanto (llevo|he) (pagado|abonado)|cuanto he (pagado|abonado)|cuanto le he (pagado|abonado)|cuanto llevo pagado)/.test(n))return paidAsk(o);
+if(/(finanzas|como voy|como vamos|como ando|como estoy|como estamos|como andan|mi situacion|panorama|diagnostico|analisis)/.test(n))return financeReport();
+if(/(cuanto debo|cuantas deudas|tengo deudas?|tengo alguna deuda|debo algo|cuanto adeudo)/.test(n))return pendingText();
+if(/(cuanto (gaste|he gastado|llevo gastado|gane|he ganado|llevo ganado)|en que (gasto|se me va|se va)|mis gastos|mis ingresos|gastos (de|del|este|esta)|ingresos (de|del|este|esta))/.test(n))return spendAsk(n);
+return null}
 const NOTE_RE=/^(ensena|ensenale|ensenate|aprende|entrena|entrenate|instruccion|instrucciones|regla|reglas|mis instrucciones|que has aprendido|que te he ensenado|olvida\s+(?:instruccion\s+)?\d+|olvida (?:todo|todas|las instrucciones)|borra instrucciones)\b/;
 function noteCmd(o,n){let m;
 if(/^(mis instrucciones|que has aprendido|que te he ensenado)/.test(n))return S.notes.length?'Lo que me has enseñado:\n'+S.notes.map((x,i)=>`${i+1}. ${x}`).join('\n')+'\nPara quitar una: “olvida 2”. Para quitar todas: “olvida todo”.':'Todavía no me has enseñado nada. Escribe por ejemplo: enseña: háblame corto y avísame primero lo que vence pronto.';
@@ -419,7 +485,7 @@ r=ls.join('\n')+(added?`\nSaldo: ${money(bal())} · Libre tras pagar pendientes:
 else if(typeof j.answer==='string'&&j.answer.trim())r=j.answer.trim();
 }}catch(e){r=null}
 if(!r)r=processMsg(o);
-say('b',r);save();render();stat('');AI.busy=false}
+speak(r);say('b',r);save();render();stat('');AI.busy=false}
 function donut(){const by={};S.tx.filter(x=>x.type==='out'&&inP(x.date,per)).forEach(x=>by[x.cat]=(by[x.cat]||0)+x.amt);
 const e=Object.entries(by).sort((a,b)=>b[1]-a[1]),tot=e.reduce((s,x)=>s+x[1],0);if(!tot)return'<p class="mut">Aún no hay gastos en este periodo.</p>';
 let off=25,sg='',lg='';for(const [k,v] of e){const pc=v/tot*100;sg+=`<circle r="15.9155" cx="21" cy="21" fill="none" stroke="${CAT[k]||'#94a3b8'}" stroke-width="6" stroke-dasharray="${pc} ${100-pc}" stroke-dashoffset="${off}"/>`;off-=pc;lg+=`<span><i class="dot" style="background:${CAT[k]||'#94a3b8'}"></i>${esc(k)} ${money(v)} (${Math.round(pc)}%)</span>`}
@@ -458,6 +524,7 @@ else if(a==='ocrsave')ocrSave();
 else if(a==='ocrno'){OCR.items=[];OCR.raw='';render()}
 else if(a==='unlock')unlock();
 else if(a==='aioff')aiOff();
+else if(a==='voice'){VOICE.on=!VOICE.on;try{localStorage.setItem('mc_voice',VOICE.on?'1':'0')}catch(e){}setVoice();if(VOICE.on)speak('Voz activada. Ya te voy a leer las respuestas.');else if('speechSynthesis' in window)speechSynthesis.cancel()}
 else if(a==='ddel'){S.debts=S.debts.filter(x=>x.id!==t);save();render()}
 else if(a==='dpay'){const d=S.debts.find(x=>x.id===t);if(d){view='chat';render();inp.value='Abono a '+d.name+' ';inp.focus()}}
 else if(a==='tab'){view=t;render()}
@@ -471,7 +538,7 @@ else if(a==='pay'){const b=S.bills.find(x=>x.id===t);if(b){b.paid=true;S.tx.push
 else if(a==='reset'){if(resetArm){S={tx:[],bills:[],debts:[],notes:[],chat:[],last:[]};resetArm=false;save()}else resetArm=true;render()}});
 $('#inp').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();handle(e.target.value);e.target.value=''}});
 {const td=ymd(today());if(S.lastAlert!==td){S.lastAlert=td;const a=alertsText();if(a){say('b',a);save()}}}
-render();setAI();lockNow();if(AI.on)setTimeout(()=>{aiReady().catch(()=>{})},2500);
+render();setAI();setVoice();lockNow();if(AI.on)setTimeout(()=>{aiReady().catch(()=>{})},2500);
 $('#file').addEventListener('change',async e=>{const fs=[...e.target.files];e.target.value='';for(const f of fs)await ocrRun(f)});
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script></body></html>
