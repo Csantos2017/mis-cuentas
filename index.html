@@ -179,6 +179,7 @@ say('u',o);try{speechSynthesis.cancel()}catch(e){}if(askReply(o))return;const n=
 if(NOTE_RE.test(n))r=noteCmd(o,n);
 else if(/^(modelo|ia)\s+(rapida|lista|potente)\b/.test(n))r=setModel(n);
 else if(/^descargar ia\b/.test(n))r=downloadAI();
+else if(/^diagnostico( ia)?$/.test(n)){say('b','Revisando… tarda unos segundos.');render();diagAI();return}
 else if(/^(ayuda|help|\?|como funciona)/.test(n))r=HELP;
 else if(/(borra|elimina|deshaz|deshacer|quita|cancela).*(ultim)/.test(n))r=undo();
 else if(/(resumen|balance|cuanto tengo)/.test(n)&&!dg)r=summaryText();
@@ -323,6 +324,7 @@ let hid=0;document.addEventListener('visibilitychange',()=>{if(document.hidden)h
 const MODEL_OPTS={rapida:['Qwen2.5-1.5B-Instruct-q4f16_1-MLC','Qwen2.5-0.5B-Instruct-q4f16_1-MLC'],lista:['Qwen2.5-3B-Instruct-q4f16_1-MLC','Qwen2.5-1.5B-Instruct-q4f16_1-MLC'],potente:['Qwen2.5-7B-Instruct-q4f16_1-MLC','Qwen2.5-3B-Instruct-q4f16_1-MLC','Qwen2.5-1.5B-Instruct-q4f16_1-MLC']};
 let MODEL_KEY='lista';try{MODEL_KEY=localStorage.getItem('mc_model')||'lista'}catch(e){}
 const modelList=()=>MODEL_OPTS[MODEL_KEY]||MODEL_OPTS.lista;
+const WL=['https://esm.run/@mlc-ai/web-llm@0.2.79','https://esm.run/@mlc-ai/web-llm@0.2','https://cdn.jsdelivr.net/npm/@mlc-ai/web-llm@0.2.79/+esm'];
 const cached=async(w,m)=>{try{return await w.hasModelInCache(m)}catch(e){return true}};
 const CATS='Comida|Transporte|Vivienda|Servicios|Deudas|Negocio|Salud|Compras|Ocio|Ventas|Trabajo|Otros';
 const AI={on:false,eng:null,busy:false};
@@ -332,10 +334,13 @@ const setAI=()=>{$('#aibtn').textContent=AI.on?'🧠 IA: on':navigator.gpu?'🧠
 async function aiLoad(){
 if(AI.eng)return true;
 if(AI.loading)return AI.loading;
-if(!navigator.gpu)return false;
+if(!navigator.gpu){AI.err='este navegador no tiene WebGPU';return false}
 AI.loading=(async()=>{try{
-const w=await import('https://esm.run/@mlc-ai/web-llm@0.2');
-const url=URL.createObjectURL(new Blob([`import {WebWorkerMLCEngineHandler} from 'https://esm.run/@mlc-ai/web-llm@0.2';const h=new WebWorkerMLCEngineHandler();self.onmessage=m=>h.onmessage(m);`],{type:'text/javascript'}));
+AI.err='';
+const ad=await navigator.gpu.requestAdapter().catch(()=>null);if(!ad){AI.err='WebGPU sin adaptador (¿ahorro de batería activado?)';return false}
+let w=null,wsrc='';for(const u of WL){try{w=await import(u);wsrc=u;break}catch(e){AI.err='no cargó la librería ('+String(e&&e.message||e).slice(0,50)+')'}}
+if(!w)return false;
+const url=URL.createObjectURL(new Blob([`import {WebWorkerMLCEngineHandler} from '${wsrc}';const h=new WebWorkerMLCEngineHandler();self.onmessage=m=>h.onmessage(m);`],{type:'text/javascript'}));
 const cb={initProgressCallback:p=>stat('Despertando la IA… '+Math.round((p.progress||0)*100)+'% (la primera vez tarda)')};
 let tried=false;const lst=modelList();AI.needDl=false;
 for(const m of lst){if(!AI.okDl&&!(await cached(w,m)))continue;tried=true;AI.hint=m!==lst[0];
@@ -516,7 +521,7 @@ const res=await AI.eng.chat.completions.create({messages:[{role:'system',content
 const j=JSON.parse(/\{[\s\S]*\}/.exec(res.choices[0].message.content)[0]);r=runAction(j)}catch(e){r=null}
 stat('');AI.busy=false;
 if(r==='__free__')return aiChat(o);
-if(r==null)r=(AI.needDl?'Para usar la IA necesito bajar un modelo (~2 GB). Conéctate a Wi-Fi y escribe “descargar ia”.\n\n':'')+processMsg(o);
+if(r==null)r=(AI.needDl?'Para usar la IA necesito bajar un modelo (~2 GB). Conéctate a Wi-Fi y escribe “descargar ia”.\n\n':AI.err&&!AI.eng?`No pude cargar la IA (${AI.err}). Escribe “diagnóstico ia” para ver qué pasa.\n\n`:'')+processMsg(o);
 else if(AI.hint&&!AI.hinted){AI.hinted=true;r+='\n\n(Tip: ahorita uso la IA rápida. Para una que entienda mejor, conéctate a Wi-Fi y escribe “descargar ia”; baja ~2 GB una sola vez.)'}
 say('b',r);save();render();speak(r)}
 function setModel(n){const k=/(rapida|lista|potente)/.exec(n)[1];MODEL_KEY=k;try{localStorage.setItem('mc_model',k)}catch(e){}
@@ -526,6 +531,16 @@ AI.okDl=true;try{if(AI.eng&&AI.eng.unload)AI.eng.unload()}catch(e){}AI.eng=null;
 if(!AI.on){AI.on=true;try{localStorage.setItem('mc_ai','1')}catch(e){}setAI()}
 setTimeout(()=>{aiReady().catch(()=>{})},300);
 return`Descargando la IA ${MODEL_KEY}. Mira la barra de arriba; con Wi-Fi tarda unos minutos. Queda guardada en tu teléfono para usarla sin internet.`}
+async function diagAI(){const L=['Diagnóstico de la IA:'];
+L.push('• WebGPU: '+(navigator.gpu?'sí':'NO'));
+try{if(navigator.gpu){const ad=await navigator.gpu.requestAdapter();if(!ad)L.push('• Adaptador: NO hay (¿ahorro de batería activado?)');else{let inf={};try{inf=ad.info||(ad.requestAdapterInfo?await ad.requestAdapterInfo():{})}catch(e){}
+L.push('• Adaptador: '+([inf.vendor,inf.architecture,inf.description].filter(Boolean).join(' ')||'sin datos')+' · bloque máx '+Math.round(ad.limits.maxBufferSize/1048576)+' MB')}}}catch(e){L.push('• Adaptador: error '+String(e&&e.message||e).slice(0,60))}
+try{const e=await navigator.storage.estimate();L.push(`• Almacenamiento: usado ${Math.round(e.usage/1048576)} MB de ${Math.round(e.quota/1048576)} MB`)}catch(e){}
+L.push('• Modo: '+(typeof matchMedia==='function'&&matchMedia('(display-mode: standalone)').matches?'app instalada':'navegador')+' · service worker: '+(navigator.serviceWorker&&navigator.serviceWorker.controller?'activo':'no'));
+let w=null;for(const u of WL){const t0=Date.now();try{w=await import(u);L.push('• Librería OK ('+(Date.now()-t0)+' ms): '+u.replace('https://',''));break}catch(e){L.push('• Librería FALLÓ: '+u.replace('https://','')+' → '+String(e&&e.message||e).slice(0,60))}}
+if(w)for(const k in MODEL_OPTS){const m=MODEL_OPTS[k][0];L.push('• Modelo '+k+' ('+m.split('-')[1]+'): '+(await cached(w,m)?'ya descargado':'no descargado'))}
+L.push('• IA cargada ahora: '+(AI.eng?'sí':'no')+(AI.err?' · último error: '+AI.err:''));
+say('b',L.join('\n'));save();render()}
 const NOTE_RE=/^(ensena|ensenale|ensenate|aprende|entrena|entrenate|instruccion|instrucciones|regla|reglas|mis instrucciones|que has aprendido|que te he ensenado|olvida\s+(?:instruccion\s+)?\d+|olvida (?:todo|todas|las instrucciones)|borra instrucciones)\b/;
 function noteCmd(o,n){let m;
 if(/^(mis instrucciones|que has aprendido|que te he ensenado)/.test(n))return S.notes.length?'Lo que me has enseñado:\n'+S.notes.map((x,i)=>`${i+1}. ${x}`).join('\n')+'\nPara quitar una: “olvida 2”. Para quitar todas: “olvida todo”.':'Todavía no me has enseñado nada. Escribe por ejemplo: enseña: háblame corto y avísame primero lo que vence pronto.';
