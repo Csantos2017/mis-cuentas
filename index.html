@@ -177,6 +177,8 @@ if(pm){sha(pm[1]).then(h=>{try{localStorage.setItem('mc_pin',h)}catch(e){}say('b
 if(/^quitar pin$/i.test(o)){try{localStorage.removeItem('mc_pin')}catch(e){}say('b','PIN quitado.');save();render();return}
 say('u',o);try{speechSynthesis.cancel()}catch(e){}if(askReply(o))return;const n=norm(o),dg=/\d/.test(n);let r,ar;
 if(NOTE_RE.test(n))r=noteCmd(o,n);
+else if(/^(modelo|ia)\s+(rapida|lista|potente)\b/.test(n))r=setModel(n);
+else if(/^descargar ia\b/.test(n))r=downloadAI();
 else if(/^(ayuda|help|\?|como funciona)/.test(n))r=HELP;
 else if(/(borra|elimina|deshaz|deshacer|quita|cancela).*(ultim)/.test(n))r=undo();
 else if(/(resumen|balance|cuanto tengo)/.test(n)&&!dg)r=summaryText();
@@ -184,8 +186,8 @@ else if(/(que debo|pendientes|que tengo que pagar|proximos pagos|deudas|que me t
 else if(/(noticias|novedades|que hay para hoy|que tengo para hoy|que me toca hoy|como amanecimos|que hay de nuevo)/.test(n)&&!dg)r=briefing();
 else if((ar=askRules(o,n,dg))!==null)r=ar;
 else if(!dg&&n.split(/\s+/).length<=4&&/^(hola|holi|buenas|buenos dias|buen dia|hey|que tal|como estas|como andas|gracias|muchas gracias|ok|okey|listo|dale|genial|perfecto)\b/.test(n))r=smalltalk(n);
-else if(AI.on&&isQ(o)){render();aiChat(o);return}
-else{r=processMsg(o);if(AI.on&&(r===HELP_SHORT||r.startsWith('Vi que'))){render();(/\d/.test(o)?aiMsg:aiChat)(o);return}}
+else if(AI.on&&isQ(o)){render();aiRoute(o);return}
+else{r=processMsg(o);if(AI.on&&(r===HELP_SHORT||r.startsWith('Vi que'))){render();aiRoute(o);return}}
 say('b',r);save();render();speak(r)}
 const isQ=o=>{const n=norm(o);return/[?¿]/.test(o)||/^(que|cuanto|cuando|como|en que|donde|cual|me alcanza|puedo|dime)\b/.test(n)};
 const recTxt=r=>r==='m'?'cada mes':'cada '+r+' días';
@@ -318,7 +320,10 @@ const hasPin=()=>{try{return localStorage.getItem('mc_pin')}catch(e){return null
 const lockNow=()=>{if(hasPin()){$('#lock').style.display='flex';$('#pin').value='';$('#lerr').textContent=''}};
 async function unlock(){if(await sha($('#pin').value)===hasPin())$('#lock').style.display='none';else $('#lerr').textContent='PIN incorrecto'}
 let hid=0;document.addEventListener('visibilitychange',()=>{if(document.hidden)hid=Date.now();else if(hid&&Date.now()-hid>30000)lockNow()});
-const MODELS=['Qwen2.5-1.5B-Instruct-q4f16_1-MLC','Qwen2.5-0.5B-Instruct-q4f16_1-MLC'];
+const MODEL_OPTS={rapida:['Qwen2.5-1.5B-Instruct-q4f16_1-MLC','Qwen2.5-0.5B-Instruct-q4f16_1-MLC'],lista:['Qwen2.5-3B-Instruct-q4f16_1-MLC','Qwen2.5-1.5B-Instruct-q4f16_1-MLC'],potente:['Qwen2.5-7B-Instruct-q4f16_1-MLC','Qwen2.5-3B-Instruct-q4f16_1-MLC','Qwen2.5-1.5B-Instruct-q4f16_1-MLC']};
+let MODEL_KEY='lista';try{MODEL_KEY=localStorage.getItem('mc_model')||'lista'}catch(e){}
+const modelList=()=>MODEL_OPTS[MODEL_KEY]||MODEL_OPTS.lista;
+const cached=async(w,m)=>{try{return await w.hasModelInCache(m)}catch(e){return true}};
 const CATS='Comida|Transporte|Vivienda|Servicios|Deudas|Negocio|Salud|Compras|Ocio|Ventas|Trabajo|Otros';
 const AI={on:false,eng:null,busy:false};
 try{AI.on=localStorage.getItem('mc_ai')==='1'}catch(e){}
@@ -332,10 +337,11 @@ AI.loading=(async()=>{try{
 const w=await import('https://esm.run/@mlc-ai/web-llm@0.2');
 const url=URL.createObjectURL(new Blob([`import {WebWorkerMLCEngineHandler} from 'https://esm.run/@mlc-ai/web-llm@0.2';const h=new WebWorkerMLCEngineHandler();self.onmessage=m=>h.onmessage(m);`],{type:'text/javascript'}));
 const cb={initProgressCallback:p=>stat('Despertando la IA… '+Math.round((p.progress||0)*100)+'% (la primera vez tarda)')};
-for(const m of MODELS){
+let tried=false;const lst=modelList();AI.needDl=false;
+for(const m of lst){if(!AI.okDl&&!(await cached(w,m)))continue;tried=true;AI.hint=m!==lst[0];
 try{stat('Despertando la IA…');const wk=new Worker(url,{type:'module'});try{AI.eng=await w.CreateWebWorkerMLCEngine(wk,m,cb)}catch(e){wk.terminate();throw e}return true}catch(e){AI.err=String(e&&e.message||e).slice(0,90);AI.eng=null}
 try{AI.eng=await w.CreateMLCEngine(m,cb);return true}catch(e){AI.err=String(e&&e.message||e).slice(0,90);AI.eng=null}}
-return false}finally{AI.loading=null;stat('')}})();
+if(!tried)AI.needDl=true;return false}finally{AI.loading=null;stat('')}})();
 return AI.loading}
 const aiReady=()=>Promise.race([aiLoad(),new Promise(r=>setTimeout(()=>r(false),120000))]);
 function aiOff(){AI.on=false;AI.busy=false;try{localStorage.setItem('mc_ai','0')}catch(e){}setAI();stat('');say('b','Apagué la IA. Sigo en modo básico; la puedes volver a activar con el botón 🧠.');save();render()}
@@ -444,6 +450,82 @@ if(/(finanzas|como voy|como vamos|como ando|como estoy|como estamos|como andan|m
 if(/(cuanto debo|cuantas deudas|tengo deudas?|tengo alguna deuda|debo algo|cuanto adeudo)/.test(n))return pendingText();
 if(/(cuanto (gaste|he gastado|llevo gastado|gane|he ganado|llevo ganado)|en que (gasto|se me va|se va)|mis gastos|mis ingresos|gastos (de|del|este|esta)|ingresos (de|del|este|esta))/.test(n))return spendAsk(n);
 return null}
+const SYS_ROUTE=`Eres el intérprete de una app de finanzas personales (dólares, El Salvador). Lee el mensaje del usuario y responde SOLO con un JSON en una línea, sin texto extra ni explicaciones.
+Campos: accion y, según la acción, tipo (gasto|ingreso), monto (número), descripcion, categoria, nombre (de la deuda o del pago), cuando (la frase de fecha tal como la escribió, ej "el viernes", "mañana", "el 15"), frecuencia ("cada mes" o "cada 14 días"), saldo, minimo, periodo (hoy|semana|mes|mes_pasado|año), completo (true|false), respuesta.
+Acciones:
+finanzas = quiere saber cómo van sus finanzas o su situación
+deudas = pregunta por sus deudas, lo que debe o lo que tiene pendiente
+gastos = pregunta cuánto gastó o ganó (tipo, categoria, periodo)
+alcanza = pregunta si le alcanza o puede gastar o pagar algo (monto si lo dice)
+vence = pregunta cuándo vence o toca pagar algo (nombre)
+pagado = pregunta cuánto ha pagado a algo (nombre)
+consejo = pide consejo o estrategia para pagar o ahorrar
+noticias = pide novedades o qué hay para hoy
+registrar = cuenta que ganó o gastó algo (tipo, monto, descripcion, cuando)
+pendiente = tiene que pagar algo más adelante (monto, nombre, cuando, frecuencia)
+deuda = cuenta de una deuda con su saldo (nombre, saldo, minimo, cuando, frecuencia)
+abonar = pagó o abonó a una deuda o pago que ya existe (nombre y monto, o completo=true si la pagó toda)
+charla = saludo o plática (pon una respuesta corta y amable en respuesta)
+responder = cualquier otra pregunta sobre su dinero que no encaje arriba
+Ejemplos:
+"oye cómo ando de plata este mes" -> {"accion":"finanzas"}
+"tengo algo pendiente por pagar?" -> {"accion":"deudas"}
+"cuánto he gastado en gasolina" -> {"accion":"gastos","tipo":"gasto","categoria":"gasolina","periodo":"mes"}
+"cuánto me entró esta semana" -> {"accion":"gastos","tipo":"ingreso","periodo":"semana"}
+"me queda para salir el sábado con 80" -> {"accion":"alcanza","monto":80}
+"cuándo toca pagar lo de affirm" -> {"accion":"vence","nombre":"affirm"}
+"le metí 150 a la chase" -> {"accion":"abonar","nombre":"chase","monto":150}
+"ya liquidé la tarjeta de welsfargo" -> {"accion":"abonar","nombre":"welsfargo","completo":true}
+"ayer me cayeron 300 de un trabajo" -> {"accion":"registrar","tipo":"ingreso","monto":300,"descripcion":"trabajo","cuando":"ayer"}
+"compré repuestos por 45" -> {"accion":"registrar","tipo":"gasto","monto":45,"descripcion":"repuestos"}
+"tengo que pagar 80 a capital one el 20" -> {"accion":"pendiente","monto":80,"nombre":"capital one","cuando":"el 20"}
+"mi tarjeta citi tiene 900 y el mínimo es 30" -> {"accion":"deuda","nombre":"citi","saldo":900,"minimo":30}
+"qué hago para pagar más rápido" -> {"accion":"consejo"}
+"hola cómo estás" -> {"accion":"charla","respuesta":"¡Hola! Todo bien. ¿Qué anotamos hoy?"}`;
+const qs=s=>String(s==null?'':s).trim();
+function runAction(j){const a=qs(j.accion).toLowerCase(),nom=qs(j.nombre),amt=+j.monto||0,desc=qs(j.descripcion),cu=qs(j.cuando),fr=qs(j.frecuencia);
+const per={hoy:'hoy',semana:'esta semana',mes:'este mes',mes_pasado:'el mes pasado','año':'este año',ano:'este año'}[qs(j.periodo)]||'este mes';
+switch(a){
+case'finanzas':return financeReport();
+case'deudas':return pendingText();
+case'noticias':return briefing();
+case'consejo':return adviceAsk();
+case'gastos':return spendAsk(norm(`cuanto ${j.tipo==='ingreso'?'gane':'gaste'} ${qs(j.categoria)} ${per}`));
+case'alcanza':return affordAsk(norm(amt?`me alcanza para ${amt}`:'me alcanza para pagar todo'));
+case'vence':return nom?dueAsk(nom):'¿De cuál cuenta? Dime el nombre.';
+case'pagado':return nom?paidAsk(nom):'¿A cuál cuenta? Dime el nombre.';
+case'charla':return qs(j.respuesta).slice(0,240)||'¡Hola! ¿Qué anotamos hoy?';
+case'responder':return'__free__';
+case'registrar':if(!(amt>0))return'¿De cuánto fue? Dime el monto, por ejemplo “gasté 15 en almuerzo”.';
+return processMsg((j.tipo==='ingreso'?`gané ${amt} de ${desc||'ingreso'}`:`gasté ${amt} en ${desc||'gasto'}`)+(cu?' '+cu:''));
+case'pendiente':if(!(amt>0))return'¿De cuánto es el pago? Dime el monto, por ejemplo “tengo que pagar 50 de luz el viernes”.';
+return processMsg(`tengo que pagar ${amt} de ${nom||desc||'pago'}`+(cu?' '+cu:'')+(fr?' '+fr:''));
+case'deuda':{const s=+j.saldo||amt;if(!(s>0))return'¿Cuánto es el saldo de esa deuda? Por ejemplo “mi tarjeta Chase tiene saldo 1000”.';
+return processMsg(`mi ${nom||'deuda'} tiene saldo ${s}`+(+j.minimo?` mínimo ${+j.minimo}`:'')+(cu?' '+cu:'')+(fr?' '+fr:''))}
+case'abonar':if(!nom)return'¿A cuál deuda o pago? Dime el nombre.';
+if(j.completo===true&&!(amt>0))return processMsg(`pagué ${nom} completo`);
+if(!(amt>0))return'¿Cuánto le pagaste? Dime “abono 150 a '+nom+'”.';
+return processMsg(`abono ${amt} a ${nom}`)}
+return null}
+async function aiRoute(o){
+if(AI.busy){say('b','Todavía estoy con lo anterior. Si tarda mucho, toca Cancelar arriba.');save();render();return}
+AI.busy=true;stat('Pensando…');let r=null;
+try{if(!await aiReady()||!AI.on)throw 0;stat('Pensando…');
+const names=S.debts.filter(d=>d.bal>0).map(d=>d.name+' (deuda)').concat(pend().map(b=>b.desc+' (pago)')).slice(0,12).join(', ')||'ninguna';
+const res=await AI.eng.chat.completions.create({messages:[{role:'system',content:SYS_ROUTE+notesText()+'\nCUENTAS CONOCIDAS: '+names},{role:'user',content:o}],temperature:0,max_tokens:140});
+const j=JSON.parse(/\{[\s\S]*\}/.exec(res.choices[0].message.content)[0]);r=runAction(j)}catch(e){r=null}
+stat('');AI.busy=false;
+if(r==='__free__')return aiChat(o);
+if(r==null)r=(AI.needDl?'Para usar la IA necesito bajar un modelo (~2 GB). Conéctate a Wi-Fi y escribe “descargar ia”.\n\n':'')+processMsg(o);
+else if(AI.hint&&!AI.hinted){AI.hinted=true;r+='\n\n(Tip: ahorita uso la IA rápida. Para una que entienda mejor, conéctate a Wi-Fi y escribe “descargar ia”; baja ~2 GB una sola vez.)'}
+say('b',r);save();render();speak(r)}
+function setModel(n){const k=/(rapida|lista|potente)/.exec(n)[1];MODEL_KEY=k;try{localStorage.setItem('mc_model',k)}catch(e){}
+return{rapida:'IA rápida (1.5B, ~1 GB): contesta más rápido, entiende menos.',lista:'IA lista (3B, ~2 GB): entiende bastante mejor, algo más lenta.',potente:'IA potente (7B, ~4.5 GB): la que mejor entiende, pero es pesada y puede fallar en el celular.'}[k]+' Si todavía no la tienes bajada, conéctate a Wi-Fi y escribe “descargar ia”.'}
+function downloadAI(){if(!navigator.gpu)return'La IA local no está disponible en este teléfono.';
+AI.okDl=true;try{if(AI.eng&&AI.eng.unload)AI.eng.unload()}catch(e){}AI.eng=null;AI.hinted=false;
+if(!AI.on){AI.on=true;try{localStorage.setItem('mc_ai','1')}catch(e){}setAI()}
+setTimeout(()=>{aiReady().catch(()=>{})},300);
+return`Descargando la IA ${MODEL_KEY}. Mira la barra de arriba; con Wi-Fi tarda unos minutos. Queda guardada en tu teléfono para usarla sin internet.`}
 const NOTE_RE=/^(ensena|ensenale|ensenate|aprende|entrena|entrenate|instruccion|instrucciones|regla|reglas|mis instrucciones|que has aprendido|que te he ensenado|olvida\s+(?:instruccion\s+)?\d+|olvida (?:todo|todas|las instrucciones)|borra instrucciones)\b/;
 function noteCmd(o,n){let m;
 if(/^(mis instrucciones|que has aprendido|que te he ensenado)/.test(n))return S.notes.length?'Lo que me has enseñado:\n'+S.notes.map((x,i)=>`${i+1}. ${x}`).join('\n')+'\nPara quitar una: “olvida 2”. Para quitar todas: “olvida todo”.':'Todavía no me has enseñado nada. Escribe por ejemplo: enseña: háblame corto y avísame primero lo que vence pronto.';
