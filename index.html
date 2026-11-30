@@ -259,7 +259,7 @@ const r=top.k==='debt'?payDebt(top.o,a,dt):payBill(top.o,a,dt);
 if(top.s<1)r.line=`(Entendí “${d}” como ${top.n}.)\n`+r.line;
 return r}
 function askReply(o){const a=S.ask;if(!a)return false;S.ask=null;const n=norm(o).trim();
-if(/^(si|s|dale|ok|okey|claro|esa|exacto|yes|sip)\b/.test(n)){S.last=[];const x=(a.k==='debt'?S.debts:S.bills).find(z=>z.id===a.id);
+if(/^(si|s|dale|ok|okey|claro|esa|exacto|yes|sip)\b/.test(n)){if(a.k==='dl'){say('b',downloadAI());save();render();return true}S.last=[];const x=(a.k==='debt'?S.debts:S.bills).find(z=>z.id===a.id);
 const r=x?(a.k==='debt'?payDebt(x,a.a,a.dt):payBill(x,a.a,a.dt)):{line:'Ya no encuentro esa cuenta.'};
 say('b',r.line+(r.tx?`\nSaldo: ${money(bal())} · Libre tras pagar pendientes: ${money(bal()-pendSum())}`:''));save();render();return true}
 if(/^(no|nop|nel|cancela|nada)\b/.test(n)){say('b','Listo, no anoté nada.');save();render();return true}
@@ -341,7 +341,7 @@ const ad=await navigator.gpu.requestAdapter().catch(()=>null);if(!ad){AI.err='We
 let w=null,wsrc='';for(const u of WL){try{w=await import(u);wsrc=u;break}catch(e){AI.err='no cargó la librería ('+String(e&&e.message||e).slice(0,50)+')'}}
 if(!w)return false;
 const url=URL.createObjectURL(new Blob([`import {WebWorkerMLCEngineHandler} from '${wsrc}';const h=new WebWorkerMLCEngineHandler();self.onmessage=m=>h.onmessage(m);`],{type:'text/javascript'}));
-const cb={initProgressCallback:p=>stat('Despertando la IA… '+Math.round((p.progress||0)*100)+'% (la primera vez tarda)')};
+const cb={initProgressCallback:p=>stat('IA '+Math.round((p.progress||0)*100)+'% · '+String(p.text||'Preparando…').slice(0,60))};
 let tried=false;const lst=modelList();AI.needDl=false;
 for(const m of lst){if(!AI.okDl&&!(await cached(w,m)))continue;tried=true;AI.hint=m!==lst[0];
 try{stat('Despertando la IA…');const wk=new Worker(url,{type:'module'});try{AI.eng=await w.CreateWebWorkerMLCEngine(wk,m,cb)}catch(e){wk.terminate();throw e}return true}catch(e){AI.err=String(e&&e.message||e).slice(0,90);AI.eng=null}
@@ -361,7 +361,7 @@ if(AI.busy)return;if(!AI.on&&!navigator.gpu){say('b','La IA local no está dispo
 if(!AI.on)return;
 AI.busy=true;const ok=await aiLoad().catch(()=>false);AI.busy=false;
 if(ok)say('b','IA local lista. Ya puedes escribirme normal, y después de esta primera descarga funciona sin internet.');
-else{AI.on=false;setAI();try{localStorage.setItem('mc_ai','0')}catch(e){}say('b','No pude cargar la IA local. Hace falta internet la primera vez (el modelo pesa cerca de 1 GB) y un navegador con WebGPU. Sigo con el modo básico.')}
+else{AI.on=false;setAI();try{localStorage.setItem('mc_ai','0')}catch(e){}say('b',AI.needDl?dlMsg():'No pude cargar la IA local'+(AI.err?' ('+AI.err+')':'')+'. Escribe “diagnóstico ia” para ver qué pasa. Sigo con el modo básico.')}
 save();render()}
 const VOICE={on:false};try{VOICE.on=localStorage.getItem('mc_voice')==='1'}catch(e){}
 const setVoice=()=>{const b=$('#vbtn');if(b)b.textContent=VOICE.on?'🔊':'🔇'};
@@ -398,7 +398,7 @@ const st=await AI.eng.chat.completions.create({messages:[{role:'system',content:
 let acc='',last=0;for await(const c of st){acc+=(c.choices[0]&&c.choices[0].delta&&c.choices[0].delta.content)||'';msg.t=acc||'…';if(Date.now()-last>400){render();last=Date.now()}if(Date.now()-t0>45000){try{AI.eng.interruptGenerate()}catch(_){}break}}
 msg.t=acc.trim()||'No supe qué responderte. Prueba con “resumen” o “qué debo”.';speak(msg.t)}
 catch(e){const i=S.chat.indexOf(msg);if(i>=0)S.chat.splice(i,1);
-if(AI.on)say('b',AI.loading?'La IA sigue cargando en segundo plano. Prueba otra vez en un minuto; mientras tanto puedo anotar y consultar: “resumen”, “qué debo”, “noticias”.':'No pude cargar la IA ahora'+(AI.err?' ('+AI.err+')':'')+'. Revisa que Chrome esté actualizado y tengas internet (la primera vez baja el modelo). Mientras tanto uso el modo básico.')}
+if(AI.on)say('b',AI.loading?'La IA sigue cargando en segundo plano. Prueba otra vez en un minuto; mientras tanto puedo anotar y consultar: “resumen”, “qué debo”, “noticias”.':(AI.needDl?dlMsg():'No pude cargar la IA ahora'+(AI.err?' ('+AI.err+')':'')+'. Escribe “diagnóstico ia” para ver qué pasa.'))}
 save();render();stat('');AI.busy=false;aiTouch()}
 const sumT=f=>S.tx.filter(f).reduce((s,x)=>s+x.amt,0);
 const due30=()=>{const l=ymd(addDays(today(),30));return pend().filter(b=>b.due&&b.due<=l).reduce((s,b)=>s+b.amt,0)+S.debts.filter(d=>d.bal>0&&d.due&&d.due<=l).reduce((s,d)=>s+(d.min||0),0)};
@@ -523,7 +523,7 @@ const res=await Promise.race([new Promise((_,rej)=>setTimeout(()=>rej(new Error(
 const j=JSON.parse(/\{[\s\S]*\}/.exec(res.choices[0].message.content)[0]);r=runAction(j)}catch(e){r=null;if(String(e&&e.message)==='lenta'){try{AI.eng.interruptGenerate()}catch(_){}aiUnload();AI.err='tardó demasiado; la apagué para no sobrecargar el teléfono. Prueba “modelo mini”'}}
 stat('');AI.busy=false;aiTouch();
 if(r==='__free__')return aiChat(o);
-if(r==null)r=(AI.needDl?'Para usar la IA necesito bajar un modelo (~2 GB). Conéctate a Wi-Fi y escribe “descargar ia”.\n\n':AI.err&&!AI.eng?`No pude cargar la IA (${AI.err}). Escribe “diagnóstico ia” para ver qué pasa.\n\n`:'')+processMsg(o);
+if(r==null)r=(AI.needDl?dlMsg()+'\n\n':AI.err&&!AI.eng?`No pude cargar la IA (${AI.err}). Escribe “diagnóstico ia” para ver qué pasa.\n\n`:'')+processMsg(o);
 else if(AI.hint&&!AI.hinted){AI.hinted=true;r+='\n\n(Tip: ahorita uso la IA rápida. Para una que entienda mejor, conéctate a Wi-Fi y escribe “descargar ia”; baja ~2 GB una sola vez.)'}
 say('b',r);save();render();speak(r)}
 function setModel(n){const k=/(mini|rapida|lista|potente)/.exec(n)[1];MODEL_KEY=k;try{localStorage.setItem('mc_model2',k)}catch(e){}
@@ -531,18 +531,27 @@ return{mini:'IA mini (0.5B, ~0.4 GB): la más liviana, no satura el teléfono, p
 function downloadAI(){if(!navigator.gpu)return'La IA local no está disponible en este teléfono.';
 AI.okDl=true;try{if(AI.eng&&AI.eng.unload)AI.eng.unload()}catch(e){}AI.eng=null;AI.hinted=false;
 if(!AI.on){AI.on=true;try{localStorage.setItem('mc_ai','1')}catch(e){}setAI()}
-setTimeout(()=>{aiReady().catch(()=>{})},300);
+setTimeout(()=>{aiReady().then(ok=>{if(ok)say('b','IA lista y guardada en tu teléfono. Ya puedes usarla.');else if(AI.loading){const lp=AI.loading;say('b','Sigue descargando; mira el avance en la barra de arriba.');lp.then(o2=>{say('b',o2?'La IA terminó de descargarse y está lista.':'La descarga falló'+(AI.err?' ('+AI.err+')':'')+'. Escribe “diagnóstico ia”.');save();render()}).catch(()=>{})}else say('b','No pude descargar la IA'+(AI.err?' ('+AI.err+')':'')+'. Escribe “diagnóstico ia” para ver qué pasa.');save();render()}).catch(()=>{})},300);
 return`Descargando la IA ${MODEL_KEY}. Mira la barra de arriba; con Wi-Fi tarda unos minutos. Queda guardada en tu teléfono para usarla sin internet.`}
 async function diagAI(){const L=['Diagnóstico de la IA:'];
 L.push('• WebGPU: '+(navigator.gpu?'sí':'NO'));
 try{if(navigator.gpu){const ad=await navigator.gpu.requestAdapter();if(!ad)L.push('• Adaptador: NO hay (¿ahorro de batería activado?)');else{let inf={};try{inf=ad.info||(ad.requestAdapterInfo?await ad.requestAdapterInfo():{})}catch(e){}
 L.push('• Adaptador: '+([inf.vendor,inf.architecture,inf.description].filter(Boolean).join(' ')||'sin datos')+' · bloque máx '+Math.round(ad.limits.maxBufferSize/1048576)+' MB')}}}catch(e){L.push('• Adaptador: error '+String(e&&e.message||e).slice(0,60))}
-try{const e=await navigator.storage.estimate();L.push(`• Almacenamiento: usado ${Math.round(e.usage/1048576)} MB de ${Math.round(e.quota/1048576)} MB`)}catch(e){}
+try{const e=await navigator.storage.estimate();L.push(`• Almacenamiento: usado ${Math.round(e.usage/1048576)} MB de ${Math.round(e.quota/1048576)} MB`+((e.quota-e.usage)<1.5e9?' ⚠ poco espacio libre para el modelo':''))}catch(e){}
 L.push('• Modo: '+(typeof matchMedia==='function'&&matchMedia('(display-mode: standalone)').matches?'app instalada':'navegador')+' · service worker: '+(navigator.serviceWorker&&navigator.serviceWorker.controller?'activo':'no'));
 let w=null;for(const u of WL){const t0=Date.now();try{w=await import(u);L.push('• Librería OK ('+(Date.now()-t0)+' ms): '+u.replace('https://',''));break}catch(e){L.push('• Librería FALLÓ: '+u.replace('https://','')+' → '+String(e&&e.message||e).slice(0,60))}}
+L.push(await pingHost('esm.run (librería)','https://esm.run/@mlc-ai/web-llm@0.2.79'));
+L.push(await pingHost('jsdelivr','https://cdn.jsdelivr.net/npm/@mlc-ai/web-llm@0.2.79/package.json'));
+L.push(await pingHost('huggingface (modelos)','https://huggingface.co/mlc-ai/Qwen2.5-0.5B-Instruct-q4f16_1-MLC/resolve/main/mlc-chat-config.json'));
+L.push(await pingHost('github (motor del modelo)','https://raw.githubusercontent.com/mlc-ai/binary-mlc-llm-libs/main/README.md'));
 if(w)for(const k in MODEL_OPTS){const m=MODEL_OPTS[k][0];L.push('• Modelo '+k+' ('+m.split('-')[1]+'): '+(await cached(w,m)?'ya descargado':'no descargado'))}
 L.push('• IA cargada ahora: '+(AI.eng?'sí':'no')+(AI.err?' · último error: '+AI.err:''));
 say('b',L.join('\n'));save();render()}
+const dlSize=()=>({mini:'0.4 GB',rapida:'1 GB',lista:'2 GB',potente:'4.5 GB'}[MODEL_KEY]);
+function dlMsg(){if(AI.needDl){S.ask={k:'dl'};return`Para usar la IA hay que bajar el modelo (${dlSize()}, una sola vez; mejor con Wi-Fi). ¿Lo descargo ahora? Responde “sí” o “no”.`}return''}
+async function pingHost(name,url){const t0=Date.now(),c=new AbortController(),tm=setTimeout(()=>c.abort(),8000);
+try{const r=await fetch(url,{signal:c.signal,cache:'no-store'});clearTimeout(tm);try{r.body&&r.body.cancel()}catch(e){}return`• ${name}: responde (${r.status}) en ${Date.now()-t0} ms`}
+catch(e){clearTimeout(tm);return`• ${name}: NO responde (${e&&e.name==='AbortError'?'tardó más de 8 s':String(e&&e.message||e).slice(0,40)})`}}
 const NOTE_RE=/^(ensena|ensenale|ensenate|aprende|entrena|entrenate|instruccion|instrucciones|regla|reglas|mis instrucciones|que has aprendido|que te he ensenado|olvida\s+(?:instruccion\s+)?\d+|olvida (?:todo|todas|las instrucciones)|borra instrucciones)\b/;
 function noteCmd(o,n){let m;
 if(/^(mis instrucciones|que has aprendido|que te he ensenado)/.test(n))return S.notes.length?'Lo que me has enseñado:\n'+S.notes.map((x,i)=>`${i+1}. ${x}`).join('\n')+'\nPara quitar una: “olvida 2”. Para quitar todas: “olvida todo”.':'Todavía no me has enseñado nada. Escribe por ejemplo: enseña: háblame corto y avísame primero lo que vence pronto.';
