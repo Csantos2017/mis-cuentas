@@ -177,7 +177,7 @@ if(pm){sha(pm[1]).then(h=>{try{localStorage.setItem('mc_pin',h)}catch(e){}say('b
 if(/^quitar pin$/i.test(o)){try{localStorage.removeItem('mc_pin')}catch(e){}say('b','PIN quitado.');save();render();return}
 say('u',o);try{speechSynthesis.cancel()}catch(e){}if(askReply(o))return;const n=norm(o),dg=/\d/.test(n);let r,ar;
 if(NOTE_RE.test(n))r=noteCmd(o,n);
-else if(/^(modelo|ia)\s+(rapida|lista|potente)\b/.test(n))r=setModel(n);
+else if(/^(modelo|ia)\s+(mini|rapida|lista|potente)\b/.test(n))r=setModel(n);
 else if(/^descargar ia\b/.test(n))r=downloadAI();
 else if(/^diagnostico( ia)?$/.test(n)){say('b','Revisando… tarda unos segundos.');render();diagAI();return}
 else if(/^(ayuda|help|\?|como funciona)/.test(n))r=HELP;
@@ -321,9 +321,9 @@ const hasPin=()=>{try{return localStorage.getItem('mc_pin')}catch(e){return null
 const lockNow=()=>{if(hasPin()){$('#lock').style.display='flex';$('#pin').value='';$('#lerr').textContent=''}};
 async function unlock(){if(await sha($('#pin').value)===hasPin())$('#lock').style.display='none';else $('#lerr').textContent='PIN incorrecto'}
 let hid=0;document.addEventListener('visibilitychange',()=>{if(document.hidden)hid=Date.now();else if(hid&&Date.now()-hid>30000)lockNow()});
-const MODEL_OPTS={rapida:['Qwen2.5-1.5B-Instruct-q4f16_1-MLC','Qwen2.5-0.5B-Instruct-q4f16_1-MLC'],lista:['Qwen2.5-3B-Instruct-q4f16_1-MLC','Qwen2.5-1.5B-Instruct-q4f16_1-MLC'],potente:['Qwen2.5-7B-Instruct-q4f16_1-MLC','Qwen2.5-3B-Instruct-q4f16_1-MLC','Qwen2.5-1.5B-Instruct-q4f16_1-MLC']};
-let MODEL_KEY='lista';try{MODEL_KEY=localStorage.getItem('mc_model')||'lista'}catch(e){}
-const modelList=()=>MODEL_OPTS[MODEL_KEY]||MODEL_OPTS.lista;
+const MODEL_OPTS={mini:['Qwen2.5-0.5B-Instruct-q4f16_1-MLC'],rapida:['Qwen2.5-1.5B-Instruct-q4f16_1-MLC','Qwen2.5-0.5B-Instruct-q4f16_1-MLC'],lista:['Qwen2.5-3B-Instruct-q4f16_1-MLC','Qwen2.5-1.5B-Instruct-q4f16_1-MLC'],potente:['Qwen2.5-7B-Instruct-q4f16_1-MLC','Qwen2.5-3B-Instruct-q4f16_1-MLC','Qwen2.5-1.5B-Instruct-q4f16_1-MLC']};
+let MODEL_KEY='rapida';try{MODEL_KEY=localStorage.getItem('mc_model2')||'rapida'}catch(e){}
+const modelList=()=>MODEL_OPTS[MODEL_KEY]||MODEL_OPTS.rapida;
 const WL=['https://esm.run/@mlc-ai/web-llm@0.2.79','https://esm.run/@mlc-ai/web-llm@0.2','https://cdn.jsdelivr.net/npm/@mlc-ai/web-llm@0.2.79/+esm'];
 const cached=async(w,m)=>{try{return await w.hasModelInCache(m)}catch(e){return true}};
 const CATS='Comida|Transporte|Vivienda|Servicios|Deudas|Negocio|Salud|Compras|Ocio|Ventas|Trabajo|Otros';
@@ -349,7 +349,9 @@ try{AI.eng=await w.CreateMLCEngine(m,cb);return true}catch(e){AI.err=String(e&&e
 if(!tried)AI.needDl=true;return false}finally{AI.loading=null;stat('')}})();
 return AI.loading}
 const aiReady=()=>Promise.race([aiLoad(),new Promise(r=>setTimeout(()=>r(false),120000))]);
-function aiOff(){AI.on=false;AI.busy=false;try{localStorage.setItem('mc_ai','0')}catch(e){}setAI();stat('');say('b','Apagué la IA. Sigo en modo básico; la puedes volver a activar con el botón 🧠.');save();render()}
+const aiUnload=()=>{try{if(AI.eng&&AI.eng.unload)AI.eng.unload()}catch(e){}AI.eng=null};
+const aiTouch=()=>{clearTimeout(AI.idleT);AI.idleT=setTimeout(()=>{if(AI.busy)aiTouch();else aiUnload()},90000)};
+function aiOff(){try{if(AI.eng&&AI.eng.interruptGenerate)AI.eng.interruptGenerate()}catch(e){}aiUnload();AI.on=false;AI.busy=false;try{localStorage.setItem('mc_ai','0')}catch(e){}setAI();stat('');say('b','Apagué la IA. Sigo en modo básico; la puedes volver a activar con el botón 🧠.');save();render()}
 function smalltalk(n){const a=alertsText();
 if(/^(gracias|muchas gracias)/.test(n))return'¡De nada! Aquí estoy para lo que necesites.';
 if(/^(ok|okey|listo|dale|genial|perfecto)/.test(n))return'Perfecto. ¿Algo más que anotar?';
@@ -392,12 +394,12 @@ AI.busy=true;stat('Pensando…');
 const hist=S.chat.slice(-5,-1).map(x=>({role:x.w==='u'?'user':'assistant',content:x.t.slice(0,200)})),msg={w:'b',t:'…'};
 S.chat.push(msg);render();
 try{if(!await aiReady()||!AI.on)throw 0;stat('Pensando…');
-const st=await AI.eng.chat.completions.create({messages:[{role:'system',content:SYS_CHAT+notesText()+'\nDATOS:\n'+aiFacts(o)},...hist,{role:'user',content:o}],temperature:0.3,max_tokens:180,stream:true});
-let acc='',last=0;for await(const c of st){acc+=(c.choices[0]&&c.choices[0].delta&&c.choices[0].delta.content)||'';msg.t=acc||'…';if(Date.now()-last>150){render();last=Date.now()}}
+const st=await AI.eng.chat.completions.create({messages:[{role:'system',content:SYS_CHAT+notesText()+'\nDATOS:\n'+aiFacts(o)},...hist,{role:'user',content:o}],temperature:0.3,max_tokens:120,stream:true});const t0=Date.now();
+let acc='',last=0;for await(const c of st){acc+=(c.choices[0]&&c.choices[0].delta&&c.choices[0].delta.content)||'';msg.t=acc||'…';if(Date.now()-last>400){render();last=Date.now()}if(Date.now()-t0>45000){try{AI.eng.interruptGenerate()}catch(_){}break}}
 msg.t=acc.trim()||'No supe qué responderte. Prueba con “resumen” o “qué debo”.';speak(msg.t)}
 catch(e){const i=S.chat.indexOf(msg);if(i>=0)S.chat.splice(i,1);
 if(AI.on)say('b',AI.loading?'La IA sigue cargando en segundo plano. Prueba otra vez en un minuto; mientras tanto puedo anotar y consultar: “resumen”, “qué debo”, “noticias”.':'No pude cargar la IA ahora'+(AI.err?' ('+AI.err+')':'')+'. Revisa que Chrome esté actualizado y tengas internet (la primera vez baja el modelo). Mientras tanto uso el modo básico.')}
-save();render();stat('');AI.busy=false}
+save();render();stat('');AI.busy=false;aiTouch()}
 const sumT=f=>S.tx.filter(f).reduce((s,x)=>s+x.amt,0);
 const due30=()=>{const l=ymd(addDays(today(),30));return pend().filter(b=>b.due&&b.due<=l).reduce((s,b)=>s+b.amt,0)+S.debts.filter(d=>d.bal>0&&d.due&&d.due<=l).reduce((s,d)=>s+(d.min||0),0)};
 function periodOf(n){const t=today(),ty=ymd(t);
@@ -517,15 +519,15 @@ if(AI.busy){say('b','Todavía estoy con lo anterior. Si tarda mucho, toca Cancel
 AI.busy=true;stat('Pensando…');let r=null;
 try{if(!await aiReady()||!AI.on)throw 0;stat('Pensando…');
 const names=S.debts.filter(d=>d.bal>0).map(d=>d.name+' (deuda)').concat(pend().map(b=>b.desc+' (pago)')).slice(0,12).join(', ')||'ninguna';
-const res=await AI.eng.chat.completions.create({messages:[{role:'system',content:SYS_ROUTE+notesText()+'\nCUENTAS CONOCIDAS: '+names},{role:'user',content:o}],temperature:0,max_tokens:140});
-const j=JSON.parse(/\{[\s\S]*\}/.exec(res.choices[0].message.content)[0]);r=runAction(j)}catch(e){r=null}
-stat('');AI.busy=false;
+const res=await Promise.race([new Promise((_,rej)=>setTimeout(()=>rej(new Error('lenta')),40000)),AI.eng.chat.completions.create({messages:[{role:'system',content:SYS_ROUTE+notesText()+'\nCUENTAS CONOCIDAS: '+names},{role:'user',content:o}],temperature:0,max_tokens:100})]);
+const j=JSON.parse(/\{[\s\S]*\}/.exec(res.choices[0].message.content)[0]);r=runAction(j)}catch(e){r=null;if(String(e&&e.message)==='lenta'){try{AI.eng.interruptGenerate()}catch(_){}aiUnload();AI.err='tardó demasiado; la apagué para no sobrecargar el teléfono. Prueba “modelo mini”'}}
+stat('');AI.busy=false;aiTouch();
 if(r==='__free__')return aiChat(o);
 if(r==null)r=(AI.needDl?'Para usar la IA necesito bajar un modelo (~2 GB). Conéctate a Wi-Fi y escribe “descargar ia”.\n\n':AI.err&&!AI.eng?`No pude cargar la IA (${AI.err}). Escribe “diagnóstico ia” para ver qué pasa.\n\n`:'')+processMsg(o);
 else if(AI.hint&&!AI.hinted){AI.hinted=true;r+='\n\n(Tip: ahorita uso la IA rápida. Para una que entienda mejor, conéctate a Wi-Fi y escribe “descargar ia”; baja ~2 GB una sola vez.)'}
 say('b',r);save();render();speak(r)}
-function setModel(n){const k=/(rapida|lista|potente)/.exec(n)[1];MODEL_KEY=k;try{localStorage.setItem('mc_model',k)}catch(e){}
-return{rapida:'IA rápida (1.5B, ~1 GB): contesta más rápido, entiende menos.',lista:'IA lista (3B, ~2 GB): entiende bastante mejor, algo más lenta.',potente:'IA potente (7B, ~4.5 GB): la que mejor entiende, pero es pesada y puede fallar en el celular.'}[k]+' Si todavía no la tienes bajada, conéctate a Wi-Fi y escribe “descargar ia”.'}
+function setModel(n){const k=/(mini|rapida|lista|potente)/.exec(n)[1];MODEL_KEY=k;try{localStorage.setItem('mc_model2',k)}catch(e){}
+return{mini:'IA mini (0.5B, ~0.4 GB): la más liviana, no satura el teléfono, pero entiende menos.',rapida:'IA rápida (1.5B, ~1 GB): la recomendada para tu teléfono.',lista:'IA lista (3B, ~2 GB): entiende mejor, pero PUEDE poner lento el teléfono y trabar la pantalla.',potente:'IA potente (7B, ~4.5 GB): muy pesada, es muy probable que trabe el teléfono. No la recomiendo.'}[k]+' Si todavía no la tienes bajada, conéctate a Wi-Fi y escribe “descargar ia”.'}
 function downloadAI(){if(!navigator.gpu)return'La IA local no está disponible en este teléfono.';
 AI.okDl=true;try{if(AI.eng&&AI.eng.unload)AI.eng.unload()}catch(e){}AI.eng=null;AI.hinted=false;
 if(!AI.on){AI.on=true;try{localStorage.setItem('mc_ai','1')}catch(e){}setAI()}
@@ -635,7 +637,7 @@ else if(a==='pay'){const b=S.bills.find(x=>x.id===t);if(b){b.paid=true;S.tx.push
 else if(a==='reset'){if(resetArm){S={tx:[],bills:[],debts:[],notes:[],chat:[],last:[]};resetArm=false;save()}else resetArm=true;render()}});
 $('#inp').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();handle(e.target.value);e.target.value=''}});
 {const td=ymd(today());if(S.lastAlert!==td){S.lastAlert=td;const a=alertsText();if(a){say('b',a);save()}}}
-render();setAI();setVoice();lockNow();if(AI.on)setTimeout(()=>{aiReady().catch(()=>{})},2500);
+render();setAI();setVoice();lockNow();
 $('#file').addEventListener('change',async e=>{const fs=[...e.target.files];e.target.value='';for(const f of fs)await ocrRun(f)});
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script></body></html>
